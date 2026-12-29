@@ -10,7 +10,7 @@ type EnvConfig struct {
 }
 
 var configSchema = z.Struct(z.Shape{
-	"EXCEL_MCP_PAGING_CELLS_LIMIT": z.Int().GT(0).Default(4000),
+	"EXCEL_MCP_PAGING_CELLS_LIMIT": z.Int().GT(0).Default(1000),
 })
 
 func LoadConfig() (EnvConfig, z.ZogIssueMap) {

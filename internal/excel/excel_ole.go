@@ -32,10 +32,14 @@ func NewExcelOle(absolutePath string) (*OleExcel, func(), error) {
 
 	unknown, err := oleutil.GetActiveObject("Excel.Application")
 	if err != nil {
+		ole.CoUninitialize()
+		runtime.UnlockOSThread()
 		return nil, func() {}, err
 	}
 	excel, err := unknown.QueryInterface(ole.IID_IDispatch)
 	if err != nil {
+		ole.CoUninitialize()
+		runtime.UnlockOSThread()
 		return nil, func() {}, err
 	}
 	oleutil.MustPutProperty(excel, "ScreenUpdating", false)
@@ -73,7 +77,14 @@ func NewExcelOle(absolutePath string) (*OleExcel, func(), error) {
 				runtime.UnlockOSThread()
 			}, nil
 		}
+		workbook.Release()
 	}
+	oleutil.MustPutProperty(excel, "EnableEvents", true)
+	oleutil.MustPutProperty(excel, "ScreenUpdating", true)
+	workbooks.Release()
+	excel.Release()
+	ole.CoUninitialize()
+	runtime.UnlockOSThread()
 	return nil, func() {}, fmt.Errorf("workbook not found: %s", absolutePath)
 }
 

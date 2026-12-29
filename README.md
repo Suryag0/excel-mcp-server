@@ -6,8 +6,6 @@
   <img width="380" height="200" src="https://glama.ai/mcp/servers/@negokaz/excel-mcp-server/badge" alt="Excel Server MCP server" />
 </a>
 
-[![NPM Version](https://img.shields.io/npm/v/@negokaz/excel-mcp-server)](https://www.npmjs.com/package/@negokaz/excel-mcp-server)
-[![smithery badge](https://smithery.ai/badge/@negokaz/excel-mcp-server)](https://smithery.ai/server/@negokaz/excel-mcp-server)
 
 A Model Context Protocol (MCP) server that reads and writes MS Excel data.
 
@@ -15,17 +13,22 @@ A Model Context Protocol (MCP) server that reads and writes MS Excel data.
 
 - Read/Write text values
 - Read/Write formulas
-- Create new sheets
+- Bulk cell and formula editing in one call (`excel_write_cells`, `excel_fill_range`)
+- Sheet, row, column, merge and reference operations
+- Formula evaluation without Excel (`excel_calculate`)
+- Sort, AutoFilter and conditional formatting
+- Create new workbooks and sheets
 
 **🪟Windows only:**
-- Live editing
-- Capture screen image from a sheet
+- Live editing through the running Excel instance
+- Screen capture is **disabled** in this fork (code retained, not registered)
 
-For more details, see the [tools](#tools) section.
+For more details, see the [tools](#tools) section and [DESIGN.md](DESIGN.md).
 
 ## Requirements
 
-- Node.js 20.x or later
+- Windows: the server ships as a standalone `excel-mcp-server.exe` (no Node.js, npm or npx required)
+- Microsoft Excel is optional — only needed for live editing (`EXCEL_MCP_BACKEND=ole`)
 
 ## Supported file formats
 
@@ -36,46 +39,20 @@ For more details, see the [tools](#tools) section.
 
 ## Installation
 
-### Installing via NPM
+No package manager is needed. Download or build `excel-mcp-server.exe` and point
+your MCP client at it:
 
-excel-mcp-server is automatically installed by adding the following configuration to the MCP servers configuration.
-
-For Windows:
 ```json
 {
     "mcpServers": {
         "excel": {
-            "command": "cmd",
-            "args": ["/c", "npx", "--yes", "@negokaz/excel-mcp-server"],
+            "command": "D:\\path\\to\\excel-mcp-server.exe",
             "env": {
-                "EXCEL_MCP_PAGING_CELLS_LIMIT": "4000"
+                "EXCEL_MCP_PAGING_CELLS_LIMIT": "1000"
             }
         }
     }
 }
-```
-
-For other platforms:
-```json
-{
-    "mcpServers": {
-        "excel": {
-            "command": "npx",
-            "args": ["--yes", "@negokaz/excel-mcp-server"],
-            "env": {
-                "EXCEL_MCP_PAGING_CELLS_LIMIT": "4000"
-            }
-        }
-    }
-}
-```
-
-### Installing via Smithery
-
-To install Excel MCP Server for Claude Desktop automatically via [Smithery](https://smithery.ai/server/@negokaz/excel-mcp-server):
-
-```bash
-npx -y @smithery/cli install @negokaz/excel-mcp-server --client claude
 ```
 
 <h2 id="tools">Tools</h2>
@@ -106,7 +83,9 @@ Read values from Excel sheet with pagination.
 
 ### `excel_screen_capture`
 
-**[Windows only]** Take a screenshot of the Excel sheet with pagination.
+**[Windows only] [DISABLED in this fork]** The implementation is kept in
+`internal/tools/excel_screen_capture.go`, but the tool is intentionally not
+registered, so it does not appear in `tools/list`.
 
 **Arguments:**
 - `fileAbsolutePath`
@@ -178,6 +157,33 @@ Format cells in the Excel sheet with style information
         - `numFmt`: Custom number format string
         - `decimalPlaces`: Number of decimal places (0-30)
 
+<h2 id="additional-tools">Additional tools in this fork</h2>
+
+| Tool | Purpose |
+|---|---|
+| `excel_create_workbook` | Create a new `.xlsx` file |
+| `excel_read_cells` | Read scattered cells with value/formula/type/style |
+| `excel_write_cells` | Write many scattered cells in one call |
+| `excel_fill_range` | Ctrl+D fill using an anchor, R1C1, or `{row}` templates |
+| `excel_insert_rows_or_columns` | Insert rows/columns |
+| `excel_delete_rows_or_columns` | Delete rows/columns |
+| `excel_merge_cells` | Merge, unmerge or list merged cells |
+| `excel_rename_sheet` | Rename a sheet and rewrite references |
+| `excel_delete_sheet` | Delete a sheet (`error`, `ref`, `force`) |
+| `excel_find_references` | List formulas/names/validations that use a sheet |
+| `excel_calculate` | Evaluate formulas offline or via live Excel |
+| `excel_sort_range` | Sort a range (values-only offline, native via OLE) |
+| `excel_auto_filter` | Set or clear an AutoFilter |
+| `excel_conditional_format` | Set, list or clear conditional formatting |
+
+`excel_write_cells` also accepts an optional boolean `return_value`
+(default `false`). With `false` the response contains only the written count;
+with `true` it also returns every written cell. All cells are validated before
+any write, so an invalid entry never leaves the sheet half-written.
+
+See [DESIGN.md](DESIGN.md) for arguments, behavior and limitations, and
+[TESTING.md](TESTING.md) for the test suite.
+
 <h2 id="configuration">Configuration</h2>
 
 You can change the MCP Server behaviors by the following environment variables:
@@ -185,7 +191,15 @@ You can change the MCP Server behaviors by the following environment variables:
 ### `EXCEL_MCP_PAGING_CELLS_LIMIT`
 
 The maximum number of cells to read in a single paging operation.  
-[default: 4000]
+[default: 1000]
+
+### `EXCEL_MCP_BACKEND`
+
+Selects the Excel backend:
+
+- `auto` (default): try the live Excel instance, then fall back to excelize
+- `excelize`: always use the pure-Go backend (no Excel installation required)
+- `ole`: only use the live Excel instance (the workbook must be open)
 
 ## License
 
